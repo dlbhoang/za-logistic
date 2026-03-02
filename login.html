@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập - ZA Logistics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
+  <script src="/config.js"></script>
+  <script src="./safe-storage-init.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .login-wrapper {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      width: 100%;
+      max-width: 400px;
+      overflow: hidden;
+    }
+
+    .login-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 40px 30px;
+      text-align: center;
+    }
+
+    .login-header h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .login-header p {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .login-body {
+      padding: 40px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+
+
+    .login-btn {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      margin-top: 20px;
+    }
+
+    .login-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+    }
+
+    .login-btn:active {
+      transform: translateY(0);
+    }
+
+    .login-btn.loading {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    .error-message {
+      padding: 12px;
+      background: #ffebee;
+      color: #c62828;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      display: none;
+    }
+
+    .error-message.show {
+      display: block;
+    }
+
+    .success-message {
+      padding: 12px;
+      background: #e8f5e9;
+      color: #2e7d32;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      display: none;
+    }
+
+    .success-message.show {
+      display: block;
+    }
+
+    .forgot-password {
+      text-align: right;
+      margin-top: 10px;
+    }
+
+    .forgot-password a {
+      color: #667eea;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .forgot-password a:hover {
+      text-decoration: underline;
+    }
+
+    .login-footer {
+      padding: 20px;
+      text-align: center;
+      border-top: 1px solid #eee;
+      background: #f8f9fa;
+      font-size: 13px;
+      color: #666;
+    }
+
+    .login-footer a {
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .loading-spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 0.8s linear infinite;
+      margin-right: 8px;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+    }
+
+
+  </style>
+</head>
+<body>
+  <div class="login-wrapper">
+    <div class="login-header">
+      <h1 style="display:flex;align-items:center;gap:10px;justify-content:center"><img src="./assets/logo.svg" alt="ZA" width="28" height="28" style="display:block">ZA Logistics</h1>
+      <p>Hệ thống quản lý chuyến xe</p>
+    </div>
+
+    <div class="login-body">
+      <div class="error-message" id="errorMsg"></div>
+      <div class="success-message" id="successMsg"></div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="username">Tên đăng nhập</label>
+          <input
+            type="text"
+            id="username"
+            name="username"
+            placeholder="Nhập tên đăng nhập"
+            required
+            autocomplete="username"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Mật khẩu</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            placeholder="Nhập mật khẩu"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+
+        <div class="checkbox-group">
+          <input type="checkbox" id="rememberMe" name="rememberMe" />
+          <label for="rememberMe" style="margin: 0; font-weight: 400;">
+            Ghi nhớ tôi
+          </label>
+        </div>
+
+        <button type="submit" class="login-btn" id="loginBtn">
+          <span id="btnText">Đăng nhập</span>
+        </button>
+      </form>
+
+      <div class="forgot-password">
+        <a href="javascript:alert('Liên hệ quản trị viên để đặt lại mật khẩu')">
+          Quên mật khẩu?
+        </a>
+      </div>
+
+      <div class="role-info">
+        <strong>Vai trò người dùng:</strong>
+        <ul>
+          <li><strong>Tài xế:</strong> Quản lý chuyến xe và chấm công</li>
+          <li><strong>Phụ xe:</strong> Hỗ trợ tài xế và ghi nhận dữ liệu</li>
+          <li><strong>Điều phối:</strong> Lập lịch và quản lý các chuyến</li>
+          <li><strong>Admin:</strong> Quản lý toàn bộ hệ thống</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="login-footer">
+      Chỉ nhân viên được phép truy cập
+      <br />
+      <a href="javascript:alert('Liên hệ quản trị viên')">Yêu cầu tài khoản</a>
+    </div>
+  </div>
+
+  <script>
+    // Global handlers + Safe storage helpers
+    window.addEventListener('unhandledrejection', (ev) => {
+      console.error('[Login] unhandledrejection:', ev.reason, ev);
+    });
+
+    let STORAGE_ALLOWED = true;
+    try {
+      // Accessing window.localStorage itself can throw in some contexts
+      const _ls = window.localStorage;
+      // Touch a method reference to provoke potential errors early
+      if (!_ls || typeof _ls.getItem !== 'function') {
+        STORAGE_ALLOWED = false;
+      }
+    } catch (e) {
+      STORAGE_ALLOWED = false;
+      console.warn('[Login] localStorage property access blocked:', e && e.message ? e.message : e);
+    }
+
+    let LS_OK = STORAGE_ALLOWED;
+    if (LS_OK) {
+      try {
+        localStorage.setItem('__ls_test__', '1');
+        localStorage.removeItem('__ls_test__');
+      } catch (e) {
+        LS_OK = false;
+        console.warn('[Login] localStorage unavailable:', e && e.message ? e.message : e);
+      }
+    }
+
+    const safeGet = (k) => {
+      try {
+        if (!LS_OK) return null;
+        return localStorage.getItem(k);
+      } catch (e) {
+        console.warn('[Login] safeGet error:', e && e.message ? e.message : e);
+        return null;
+      }
+    };
+    const safeSet = (k, v) => {
+      try {
+        if (!LS_OK) return;
+        localStorage.setItem(k, v);
+      } catch (e) {
+        console.warn('[Login] safeSet error:', e && e.message ? e.message : e);
+      }
+    };
+    const safeRemove = (k) => {
+      try {
+        if (!LS_OK) return;
+        localStorage.removeItem(k);
+      } catch (e) {
+        console.warn('[Login] safeRemove error:', e && e.message ? e.message : e);
+      }
+    };
+
+    // Config - use global value set by safe-storage-init.js (fallback to current origin)
+    const API_BASE_URL = window.API_BASE_URL || window.location.origin;
+
+    const form = document.getElementById('loginForm');
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const rememberCheckbox = document.getElementById('rememberMe');
+    const loginBtn = document.getElementById('loginBtn');
+    const errorMsg = document.getElementById('errorMsg');
+    const successMsg = document.getElementById('successMsg');
+
+    // On load: if token exists and is valid, redirect to app
+    window.addEventListener('DOMContentLoaded', async () => {
+      const token = safeGet('auth_token') || (document.cookie.match(/(?:^|;\s*)auth_token=([^;]+)/)?.[1]);
+      if (!token) {
+        // Restore saved username if "Remember me" was checked
+        const savedUsername = safeGet('savedUsername');
+        if (savedUsername) {
+          usernameInput.value = savedUsername;
+          rememberCheckbox.checked = true;
+          passwordInput.focus();
+        }
+        return;
+      }
+
+      try {
+        const resp = await fetch(`${API_BASE_URL}/api/auth/validate`, {
+          method: 'GET',
+          headers: {
+            'Authorization': 'Bearer ' + token
+          },
+          credentials: 'include'
+        });
+        if (resp.ok) {
+          // Active session — go directly to index
+          window.location.href = '/index.html';
+          return;
+        }
+      } catch (e) {
+        console.warn('[Login] Session validate failed:', e && e.message ? e.message : e);
+      }
+
+      // If no active token, restore saved username
+      const savedUsername = safeGet('savedUsername');
+      if (savedUsername) {
+        usernameInput.value = savedUsername;
+        rememberCheckbox.checked = true;
+        passwordInput.focus();
+      }
+    });
+
+    // Show error message
+    function showError(message) {
+      errorMsg.textContent = '❌ ' + message;
+      errorMsg.classList.add('show');
+      successMsg.classList.remove('show');
+      loginBtn.classList.remove('loading');
+      loginBtn.disabled = false;
+      document.getElementById('btnText').textContent = 'Đăng nhập';
+    }
+
+    // Show success message
+    function showSuccess(message) {
+      successMsg.textContent = '✅ ' + message;
+      successMsg.classList.add('show');
+      errorMsg.classList.remove('show');
+    }
+
+    // Handle login
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+
+      if (!username || !password) {
+        showError('Vui lòng nhập tên đăng nhập và mật khẩu');
+        return;
+      }
+
+      loginBtn.classList.add('loading');
+      loginBtn.disabled = true;
+      document.getElementById('btnText').innerHTML =
+        '<span class="loading-spinner"></span>Đang xử lý...';
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            username,
+            password,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Đăng nhập thất bại');
+        }
+
+        // Save token (if available) and user info
+        safeSet('auth_token', data.token);
+        safeSet('user_info', JSON.stringify(data.user));
+
+        // Save username if "Remember me" is checked
+        if (rememberCheckbox.checked) {
+          safeSet('savedUsername', username);
+        } else {
+          safeRemove('savedUsername');
+        }
+
+        showSuccess('Đăng nhập thành công! Chuyển hướng...');
+
+        // Redirect after 1.5s
+        setTimeout(() => {
+          // Redirect based on role
+          const role = data.user.vai_tro;
+          switch (role) {
+            case 'admin':
+              window.location.href = '/admin';
+              break;
+            case 'dispatcher':
+              // Use /quanly as the dispatcher entry URL (keeps URL cleaner)
+              window.location.href = '/quanly';
+              break;
+            case 'driver':
+            case 'assistant':
+              window.location.href = '/chamcong/index2.html';
+              break;
+            default:
+              window.location.href = '/quanly';
+          }
+        }, 1500);
+      } catch (error) {
+        console.error('Login error:', error);
+        showError(error.message || 'Đã xảy ra lỗi, vui lòng thử lại');
+      }
+    });
+
+    // Log config for debugging
+    console.log('[Login] API_BASE_URL:', API_BASE_URL);
+    console.log('[Login] Auth endpoint:', `${API_BASE_URL}/api/auth/login`);
+  </script>
+</body>
+</html>
+

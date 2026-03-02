@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CORS Test</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
+  <script src="/config.js"></script>
+  <script src="./safe-storage-init.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: monospace;
+      background: #1e1e1e;
+      color: #0f0;
+      padding: 20px;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: #0a0a0a;
+      border: 1px solid #0f0;
+      padding: 20px;
+      border-radius: 4px;
+    }
+    h1 { margin-bottom: 20px; font-size: 24px; }
+    .test-section {
+      margin-bottom: 30px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #333;
+    }
+    .test-section:last-child { border-bottom: none; }
+    button {
+      background: #0f0;
+      color: #000;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 3px;
+      cursor: pointer;
+      font-weight: bold;
+      font-family: monospace;
+      margin-right: 10px;
+    }
+    button:hover { background: #1a1; }
+    button:disabled {
+      background: #666;
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+    .output {
+      background: #000;
+      border: 1px solid #0f0;
+      padding: 15px;
+      margin-top: 10px;
+      max-height: 400px;
+      overflow-y: auto;
+      border-radius: 3px;
+    }
+    .success { color: #0f0; }
+    .error { color: #f00; }
+    .info { color: #0ff; }
+    .warning { color: #fa0; }
+    .loading { color: #99f; }
+    .log-entry {
+      margin-bottom: 5px;
+      padding: 3px 0;
+      border-left: 3px solid #0f0;
+      padding-left: 8px;
+    }
+    .log-entry.error { border-left-color: #f00; }
+    .log-entry.warning { border-left-color: #fa0; }
+    .log-entry.info { border-left-color: #0ff; }
+    input {
+      padding: 8px;
+      background: #222;
+      color: #0f0;
+      border: 1px solid #0f0;
+      border-radius: 3px;
+      font-family: monospace;
+      width: 100%;
+      margin: 10px 0;
+    }
+    .status-icon {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .status-icon.ok { background: #0f0; }
+    .status-icon.error { background: #f00; }
+    .status-icon.pending { background: #fa0; animation: blink 1s infinite; }
+    @keyframes blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0.3; } }
+  </style>
+</head>
+<body>
+  <a href="index.html" style="position: fixed; top: 10px; left: 10px; padding: 8px 12px; background: #667eea; color: white; text-decoration: none; border-radius: 3px; z-index: 100; font-family: Arial, sans-serif;">🏠 Trang chính</a>
+  <div class="container">
+    <h1>🔧 CORS Test Helper</h1>
+    
+    <div class="test-section">
+      <h2>1. Health Check</h2>
+      <button onclick="testHealth()">Test /health Endpoint</button>
+      <div id="healthOutput" class="output"></div>
+    </div>
+
+    <div class="test-section">
+      <h2>2. Load Data API</h2>
+      <p>Test tháng/năm:</p>
+      <input type="text" id="dateInput" placeholder="MM (01-12)" value="01" maxlength="2" style="width: 100px;">
+      <input type="text" id="yearInput" placeholder="YYYY (2025)" value="2025" maxlength="4" style="width: 100px;">
+      <button onclick="testLoadData()">Load Chamcong Data</button>
+      <div id="dataOutput" class="output"></div>
+    </div>
+
+    <div class="test-section">
+      <h2>3. Final Data API</h2>
+      <button onclick="testFinalData()">Load final_data.json</button>
+      <div id="finalOutput" class="output"></div>
+    </div>
+
+    <div class="test-section">
+      <h2>4. Custom URL Test</h2>
+      <input type="text" id="customUrl" placeholder="Nhập URL đầy đủ" value="http://localhost:3001/api/filejson/Chamcong_01_2025.json">
+      <button onclick="testCustomUrl()">Test Custom URL</button>
+      <div id="customOutput" class="output"></div>
+    </div>
+
+    <div class="test-section">
+      <h2>📊 Summary</h2>
+      <div id="summary" class="output"></div>
+    </div>
+  </div>
+
+  <script>
+    const BASE_URL = window.API_BASE_URL || 'http://localhost:3001';
+    let results = {
+      health: null,
+      data: null,
+      final: null,
+      custom: null
+    };
+
+    function log(output, message, type = 'info') {
+      const el = document.getElementById(output);
+      if (!el) return;
+      
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type}`;
+      
+      let icon = 'ⓘ';
+      if (type === 'success') icon = '✓';
+      else if (type === 'error') icon = '✗';
+      else if (type === 'warning') icon = '⚠';
+      
+      entry.innerHTML = `<span class="status-icon ${type === 'success' ? 'ok' : type === 'error' ? 'error' : 'pending'}"></span> ${icon} ${escapeHtml(message)}`;
+      el.appendChild(entry);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function clearOutput(output) {
+      const el = document.getElementById(output);
+      if (el) el.innerHTML = '';
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    async function testHealth() {
+      clearOutput('healthOutput');
+      log('healthOutput', 'Testing: GET /health', 'info');
+      log('healthOutput', 'Connecting to: ' + BASE_URL + '/health', 'info');
+      
+      try {
+        const response = await fetch(BASE_URL + '/health', {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json'
+          }
+        });
+
+        log('healthOutput', `HTTP Status: ${response.status} ${response.statusText}`, response.ok ? 'success' : 'error');
+        
+        // Log headers
+        console.log('Response Headers:');
+        response.headers.forEach((value, key) => {
+          if (key.toLowerCase().includes('access-control')) {
+            log('healthOutput', `Header: ${key}: ${value}`, 'info');
+          }
+        });
+
+        const data = await response.json();
+        log('healthOutput', `Response: ${JSON.stringify(data)}`, response.ok ? 'success' : 'error');
+        
+        results.health = response.ok;
+        updateSummary();
+      } catch (err) {
+        log('healthOutput', `Error: ${err.message}`, 'error');
+        results.health = false;
+        updateSummary();
+      }
+    }
+
+    async function testLoadData() {
+      clearOutput('dataOutput');
+      const mm = document.getElementById('dateInput').value.padStart(2, '0');
+      const yyyy = document.getElementById('yearInput').value;
+      const url = `${BASE_URL}/api/filejson/Chamcong_${mm}_${yyyy}.json`;
+      
+      log('dataOutput', `Testing: GET ${url}`, 'info');
+      
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+
+        log('dataOutput', `HTTP Status: ${response.status} ${response.statusText}`, response.ok ? 'success' : 'error');
+
+        if (response.ok) {
+          const data = await response.json();
+          log('dataOutput', `Headers: ${data.headers.length}`, 'success');
+          log('dataOutput', `Rows: ${data.data.length}`, 'success');
+          log('dataOutput', `Format entries: ${Object.keys(data.fmt).length}`, 'success');
+          results.data = true;
+        } else {
+          const text = await response.text();
+          log('dataOutput', `Error response: ${text.slice(0, 200)}`, 'error');
+          results.data = false;
+        }
+        updateSummary();
+      } catch (err) {
+        log('dataOutput', `Error: ${err.message}`, 'error');
+        results.data = false;
+        updateSummary();
+      }
+    }
+
+    async function testFinalData() {
+      clearOutput('finalOutput');
+      const url = `${BASE_URL}/api/filejson/final_data.json`;
+      
+      log('finalOutput', `Testing: GET ${url}`, 'info');
+      
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+
+        log('finalOutput', `HTTP Status: ${response.status} ${response.statusText}`, response.ok ? 'success' : 'error');
+
+        if (response.ok) {
+          const data = await response.json();
+          const sheets = data.sheets || {};
+          for (const [name, sheet] of Object.entries(sheets)) {
+            log('finalOutput', `${name}: ${sheet.data?.length || 0} rows`, 'success');
+          }
+          results.final = true;
+        } else {
+          const text = await response.text();
+          log('finalOutput', `Error: ${text.slice(0, 200)}`, 'error');
+          results.final = false;
+        }
+        updateSummary();
+      } catch (err) {
+        log('finalOutput', `Error: ${err.message}`, 'error');
+        results.final = false;
+        updateSummary();
+      }
+    }
+
+    async function testCustomUrl() {
+      clearOutput('customOutput');
+      const url = document.getElementById('customUrl').value;
+      
+      if (!url) {
+        log('customOutput', 'Please enter a URL', 'warning');
+        return;
+      }
+
+      log('customOutput', `Testing: ${url}`, 'info');
+      
+      try {
+        const response = await fetch(url);
+        log('customOutput', `Status: ${response.status}`, response.ok ? 'success' : 'error');
+        
+        if (response.ok) {
+          const data = await response.json();
+          log('customOutput', `Data loaded successfully`, 'success');
+          log('customOutput', `Response size: ${JSON.stringify(data).length} bytes`, 'info');
+        } else {
+          log('customOutput', `Server returned: ${response.statusText}`, 'error');
+        }
+      } catch (err) {
+        log('customOutput', `Error: ${err.message}`, 'error');
+      }
+    }
+
+    function updateSummary() {
+      const summary = document.getElementById('summary');
+      summary.innerHTML = `
+        <div><strong>Test Results:</strong></div>
+        <div style="margin-top: 10px;">
+          <div>/health: ${results.health === null ? '⏳ Not tested' : results.health ? '✓ OK' : '✗ Failed'}</div>
+          <div>Load Data: ${results.data === null ? '⏳ Not tested' : results.data ? '✓ OK' : '✗ Failed'}</div>
+          <div>Final Data: ${results.final === null ? '⏳ Not tested' : results.final ? '✓ OK' : '✗ Failed'}</div>
+        </div>
+        <div style="margin-top: 15px; padding: 10px; background: #111; border-radius: 3px;">
+          <strong>Next Steps:</strong><br>
+          1. All tests passed? Go to <a href="index.html" style="color: #0f0;">index.html</a><br>
+          2. Still errors? Check server logs in terminal<br>
+          3. CORS issue? Restart server with new .env
+        </div>
+      `;
+    }
+
+    // Auto-test on load
+    window.addEventListener('load', () => {
+      log('healthOutput', 'Page loaded. Ready to test!', 'success');
+    });
+  </script>
+</body>
+</html>

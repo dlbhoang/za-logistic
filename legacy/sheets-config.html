@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cấu Hình Sheets Lite</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
+  <script src="/config.js"></script>
+  <script src="./safe-storage-init.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+      max-width: 500px;
+      width: 100%;
+      padding: 40px;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 28px;
+    }
+    .subtitle {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 30px;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      color: #333;
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    input, select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: 'Courier New', monospace;
+      transition: border-color 0.3s;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+    .buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 30px;
+    }
+    button {
+      padding: 12px;
+      border: none;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .btn-test {
+      background: #4CAF50;
+      color: white;
+    }
+    .btn-test:hover {
+      background: #45a049;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(76,175,80,0.3);
+    }
+    .btn-save {
+      background: #2196F3;
+      color: white;
+    }
+    .btn-save:hover {
+      background: #0b7dda;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(33,150,243,0.3);
+    }
+    .btn-back {
+      background: #757575;
+      color: white;
+    }
+    .btn-back:hover {
+      background: #616161;
+    }
+    .status {
+      margin-top: 20px;
+      padding: 12px;
+      border-radius: 4px;
+      display: none;
+      font-size: 14px;
+    }
+    .status.info {
+      display: block;
+      background: #e3f2fd;
+      color: #1976d2;
+      border-left: 4px solid #1976d2;
+    }
+    .status.success {
+      display: block;
+      background: #e8f5e9;
+      color: #388e3c;
+      border-left: 4px solid #4caf50;
+    }
+    .status.error {
+      display: block;
+      background: #ffebee;
+      color: #d32f2f;
+      border-left: 4px solid #f44336;
+    }
+    .info {
+      background: #f5f5f5;
+      padding: 15px;
+      border-radius: 4px;
+      margin-top: 20px;
+      font-size: 13px;
+      color: #555;
+      line-height: 1.6;
+    }
+    .info strong {
+      color: #333;
+    }
+    code {
+      background: #eee;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+    }
+    a {
+      color: #2196F3;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⚙️ Cấu Hình Sheets Lite</h1>
+    <p class="subtitle">Cấu hình kết nối API MySQL</p>
+
+    <form id="configForm">
+      <div class="form-group">
+        <label>Giao thức</label>
+        <select id="apiScheme">
+          <option value="http">http (Local)</option>
+          <option value="https">https (Production)</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Host</label>
+          <input type="text" id="apiHost" placeholder="localhost hoặc 192.168.1.100">
+        </div>
+        <div class="form-group">
+          <label>Port</label>
+          <input type="number" id="apiPort" min="1" max="65535" placeholder="3001">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>API Path</label>
+        <input type="text" id="apiPrefix" placeholder="/api/filejson" readonly>
+      </div>
+
+      <div class="form-group">
+        <label>URL toàn bộ (tự động)</label>
+        <input type="text" id="fullUrl" readonly style="background: #f5f5f5;">
+      </div>
+
+      <div class="buttons">
+        <button type="button" class="btn-test" onclick="testConnection()">🔗 Test</button>
+        <button type="button" class="btn-save" onclick="saveConfig()">💾 Lưu</button>
+      </div>
+    </form>
+
+    <div id="status" class="status"></div>
+
+    <div class="info">
+      <strong>📝 Hướng dẫn:</strong><br>
+      1. Cấu hình URL API ở trên<br>
+      2. Click <strong>"🔗 Test"</strong> kiểm tra kết nối<br>
+      3. Click <strong>"💾 Lưu"</strong> để lưu cấu hình<br>
+      4. Quay lại <a href="index.html">index.html</a><br><br>
+      <strong>🌐 Ví dụ:</strong><br>
+      • Local: <code>localhost:3001</code><br>
+      • Network: <code>192.168.1.100:3001</code>
+    </div>
+  </div>
+
+  <div style="text-align: center; margin-top: 20px; padding-bottom: 20px;">
+    <a href="index.html" style="color: #667eea; text-decoration: none; font-weight: 600; font-size: 14px;">← Quay lại Trang Chính</a>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function updateFullUrl() {
+      const scheme = $('apiScheme').value || 'http';
+      const host = $('apiHost').value || 'localhost';
+      const port = parseInt($('apiPort').value) || 3001;
+      const prefix = $('apiPrefix').value || '/api/filejson';
+      const url = `${scheme}://${host}:${port}${prefix}/`;
+      $('fullUrl').value = url;
+      return url;
+    }
+
+    function showStatus(msg, type = 'info') {
+      const el = $('status');
+      el.textContent = msg;
+      el.className = 'status ' + type;
+      if (type === 'success') {
+        setTimeout(() => el.style.display = 'none', 2500);
+      }
+    }
+
+    function loadConfig() {
+      const config = JSON.parse((window.safeGet ? window.safeGet('API_CONFIG') : null) || '{}');
+      $('apiScheme').value = config.API_SCHEME || 'http';
+      $('apiHost').value = config.API_HOST || 'localhost';
+      $('apiPort').value = config.API_PORT || '3001';
+      updateFullUrl();
+    }
+
+    function saveConfig() {
+      const config = {
+        API_SCHEME: $('apiScheme').value || 'http',
+        API_HOST: $('apiHost').value || 'localhost',
+        API_PORT: parseInt($('apiPort').value) || 3001,
+        API_PREFIX: '/api/filejson'
+      };
+
+      if(window.safeSet){ window.safeSet('API_CONFIG', JSON.stringify(config)); } else { try{ localStorage.setItem('API_CONFIG', JSON.stringify(config)); }catch(e){console.warn('[sheets-config] save fallback', e);} }
+      showStatus('✅ Cấu hình đã lưu!', 'success');
+      console.log('[Config] Saved:', config);
+    }
+
+    async function testConnection() {
+      const scheme = $('apiScheme').value || 'http';
+      const host = $('apiHost').value || 'localhost';
+      const port = parseInt($('apiPort').value) || 3001;
+      const url = `${scheme}://${host}:${port}/health`;
+
+      showStatus('🔄 Đang kiểm tra...', 'info');
+
+      try {
+        const res = await fetch(url, { method: 'GET', mode: 'cors' });
+        if (res.ok) {
+          showStatus('✅ Kết nối thành công!', 'success');
+        } else {
+          showStatus(`❌ HTTP ${res.status}`, 'error');
+        }
+      } catch (err) {
+        showStatus('❌ Lỗi: ' + err.message, 'error');
+      }
+    }
+
+    // Event listeners
+    $('apiScheme').addEventListener('change', updateFullUrl);
+    $('apiHost').addEventListener('input', updateFullUrl);
+    $('apiPort').addEventListener('input', updateFullUrl);
+
+    // Load on init
+    loadConfig();
+  </script>
+</body>
+</html>

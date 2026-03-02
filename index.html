@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sheets Lite (no formulas)</title>
+
+  <!-- CSS Links -->
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./map/stylesmap.css" />
+  <link rel="stylesheet" href="./dropdown-menu.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <!-- Fonts & meta -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
+  <meta name="description" content="ZA Logistics — Quản lý chuyên chở, chấm công và lương. Giao diện nhẹ, sync real-time.">
+
+  <!-- ✓ API Configuration (MySQL Backend + Sync) -->
+  <script src="./safe-storage-init.js"></script>
+  <script>
+    // Tải cấu hình từ safe storage nếu có
+    const savedConfig = JSON.parse((window.safeGet ? window.safeGet('API_CONFIG') : null) || '{}');
+    
+    // Cấu hình API endpoint cho MySQL backend
+    window.API_CONFIG = {
+      API_SCHEME: savedConfig.API_SCHEME || 'http',       // http hoặc https
+      API_HOST: savedConfig.API_HOST || 'localhost',      // Hostname/IP của API server
+      API_PORT: savedConfig.API_PORT || 3001,             // Port Node.js API
+      API_PREFIX: savedConfig.API_PREFIX || '/api/filejson' // Endpoint path
+    };
+    
+    // Build BASE_URL từ cấu hình
+    const { API_SCHEME, API_HOST, API_PORT, API_PREFIX } = window.API_CONFIG;
+    window.DATA_BASE_URL = `${API_SCHEME}://${API_HOST}:${API_PORT}${API_PREFIX}/`;
+    
+    // WebSocket URL for real-time sync
+    const WS_PROTOCOL = API_SCHEME === 'https' ? 'wss' : 'ws';
+    window.WS_URL = `${WS_PROTOCOL}://${API_HOST}:${API_PORT}`;
+    
+    console.log('[Config] Loaded API config from storage');
+    console.log('[Config] API_CONFIG:', window.API_CONFIG);
+    console.log('[Config] DATA_BASE_URL:', window.DATA_BASE_URL);
+    console.log('[Config] WS_URL:', window.WS_URL);
+    console.log('[Config] 📝 Edit config: <a href="api-config.html">api-config.html</a>');
+  </script>
+</head>
+<body>
+
+  <!-- 1. PHẦN HEADER TRÊN CÙNG -->
+  <div class="top-tabs-section">
+    <div class="top-header-row">
+      <!-- Menu Dropdown -->
+      <div class="menu-dropdown">
+        <button class="menu-trigger">
+          <span class="hamburger-icon">☰</span>
+          <span class="current-tab">Ghi Log</span>
+        </button>
+        
+        <div class="dropdown-content">
+          <button class="dropdown-item active" data-tab="logchuyen">Ghi log</button>
+          <button class="dropdown-item" data-tab="chamcong">Chấm công</button>
+          <button class="dropdown-item" data-tab="congno">Công nợ</button>
+          <button class="dropdown-item" data-tab="luong">Lương (tháng)</button>
+  <button class="dropdown-item" data-tab="chuyen">Chuyến (tháng)</button>
+  <button class="dropdown-item" data-tab="extra1" disabled>— Mở rộng 1</button>
+  <button class="dropdown-item" data-tab="extra2" disabled>— Mở rộng 2</button>
+  <button class="dropdown-item" data-tab="extra3" disabled>— Mở rộng 3</button>
+        </div>
+      </div>
+
+      <div class="month-navigator">
+        <button class="nav-btn" id="prevMonth" aria-label="Tháng trước">‹</button>
+        <div id="monthDisplay" class="month-display">08/2025</div>
+        <button class="nav-btn" id="nextMonth" aria-label="Tháng sau">›</button>
+        
+      </div>
+
+
+
+      <!-- Font Controls -->
+      <div class="font-controls">
+        <select id="fontFamily" title="Phông chữ">
+          <option value="">Phông chữ</option>
+          <option value="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif">System</option>
+          <option value="'Segoe UI', Tahoma, Geneva, Verdana, sans-serif">Segoe UI</option>
+          <option value="Roboto, Arial, sans-serif">Roboto</option>
+          <option value="Arial, Helvetica, sans-serif">Arial</option>
+          <option value="'Times New Roman', Times, serif">Times</option>
+          <option value="'Courier New', Courier, monospace">Courier</option>
+        </select>
+
+        <select id="fontSize" title="Cỡ chữ">
+          <option value="">Cỡ</option>
+          <option>12</option><option>13</option><option>14</option>
+          <option>16</option><option>18</option><option>20</option><option>22</option>
+        </select>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 2. THANH CÔNG CỤ TOOLBAR -->
+  <header class="toolbar" id="toolbar">
+    <div class="group">
+      <button data-action="undo" title="Hoàn tác (Ctrl+Z)">↶</button>
+      <button data-action="redo" title="Làm lại (Ctrl+Y)">↷</button>
+
+      <select id="formatMenu" title="Định dạng">
+        <option value="">Định dạng</option>
+        <option value="format.bold">Đậm (Ctrl+B)</option>
+        <option value="format.italic">Nghiêng (Ctrl+I)</option>
+        <option value="format.underline">Gạch chân (Ctrl+U)</option>
+        <option value="clear.format">Xóa</option>
+      </select>
+
+      <select id="alignSelect" title="Căn lề">
+        <option value="left">Trái</option>
+        <option value="center">Giữa</option>
+        <option value="right">Phải</option>
+      </select>
+
+      <label class="color"><span>Chữ</span><input type="color" id="textColor" /></label>
+      <label class="color"><span>Nền</span><input type="color" id="fillColor" value="#ffffff" /></label>
+
+      <select id="editMenu" title="Chỉnh sửa">
+        <option value="">Chỉnh sửa ▾</option>
+        <option value="row.insertBelow">+ Thêm hàng dưới (Ctrl+Enter)</option>
+        <option value="col.insertRight">+ Thêm cột bên phải</option>
+        <option value="row.delete">∸ Xóa hàng (Ctrl+Del)</option>
+        <option value="col.delete">∸ Xóa cột</option>
+        <option value="clear.cells">⌫ Xóa nội dung (Del)</option>
+      </select>
+
+      <div class="group filter-box" id="filterBox">
+        <select id="filterCol" title="Chọn cột để lọc"></select>
+        <input id="filterText" type="search" list="filterVals" placeholder="Gõ để lọc… (xóa chữ để bỏ lọc)" title="Nhập từ khóa lọc" />
+        <datalist id="filterVals"></datalist>
+	<button id="sortAZ" title="Sắp xếp A→Z">A→Z</button>
+        <button id="sortZA" title="Sắp xếp Z→A">Z→A</button>
+      </div>
+
+      <button data-action="tools.cc2log">CC→Log</button>
+      <button data-action="chuyen.compute">Chuyến (tính)</button>
+      <button data-action="tools.tripSplit">Split chuyến</button>
+      <button data-action="tools.assignTripId" title="Gán ID chuyến theo ngày">ID chuyến</button>
+      <button id="btn-load">Tải dữ liệu</button>
+      
+      <!-- Data Operations Dropdown -->
+<div class="data-ops-dropdown">
+  <button class="data-ops-trigger">
+    <span>Dữ liệu</span>
+    <span class="dropdown-arrow">▾</span>
+  </button>
+
+  <div class="data-ops-content">
+    <div class="ops-level" id="level-main">
+      <button class="ops-item" data-action="capnhat">Cập nhật Thông tin</button>
+      <button class="ops-item" data-action="updatefinal">Update</button>
+      <button class="ops-item" data-action="taofile">Tạo file</button>
+      <button class="ops-item" data-action="mucluong">Mức lương…</button>
+    </div>
+  </div>
+</div>
+
+      <button data-action="ui.toggleMap" id="btn-toggle-map" title="Ẩn/Hiển thị bản đồ">🗺️ Bản đồ</button>
+      <button id="btn-logout" title="Đăng xuất">🚪 Thoát</button>
+      </div>
+
+      <div id="ghost-actions" style="display:none">
+        <button data-action="format.bold"></button>
+        <button data-action="format.italic"></button>
+        <button data-action="format.underline"></button>
+        <button data-action="clear.format"></button>
+        <button data-action="row.insertBelow"></button>
+        <button data-action="col.insertRight"></button>
+        <button data-action="row.delete"></button>
+        <button data-action="col.delete"></button>
+        <button data-action="clear.cells"></button>
+      </div>
+    </div>
+
+    <label class="zoom">
+      <input id="zoomPct" type="number" min="50" max="200" step="10" value="100" />%
+    </label>
+  </header>
+
+  <!-- 3. PHẦN NỘI DUNG CHÍNH - WORKSPACE -->
+  <main id="app" class="split">
+    <section class="pane left" id="pane-data" aria-label="Bảng dữ liệu">
+      <div class="sheet" id="sheet" tabindex="0" aria-label="Spreadsheet">
+        <div class="table-wrap"></div>
+      </div>
+    </section>
+
+    <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" aria-label="Điều chỉnh tỉ lệ" tabindex="0"></div>
+
+    <section class="pane right" id="pane-map" aria-label="Bản đồ">
+      <div id="mapHost" class="map-host">
+        <div class="map-placeholder">
+          <p>Bản đồ</p>
+          <small>Nhúng Leaflet vào #mapHost</small>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Exit Confirmation Modal -->
+  <div id="exitModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: 12px; padding: 30px; max-width: 400px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); text-align: center;">
+      <h2 style="margin-bottom: 15px; color: #333; font-size: 20px;">Xác nhận thoát?</h2>
+      <p style="color: #666; margin-bottom: 25px; font-size: 14px;">Bạn có chắc chắn muốn thoát khỏi ứng dụng?</p>
+      <div style="display: flex; gap: 10px; justify-content: center;">
+        <button id="exitCancel" style="padding: 10px 20px; background: #f0f0f0; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: #333;">Ở lại</button>
+        <button id="exitConfirm" style="padding: 10px 20px; background: #667eea; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: white;">Thoát</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. PHẦN FOOTER -->
+<footer class="help">
+  <div class="footer-line">
+    <details id="shortcuts">
+      <summary>Hướng dẫn & thao tác (mở để xem)</summary>
+      <ul>
+	<li>CC→Log: Dùng để import tài xế, phụ xe (đảm bảo rằng nhân viên đã chấm công bằng app)</li>
+	<li>Split Trip: chức năng tạo chuyến bằng AI:
+		+ chọn vùng có "Khách hàng" và "số lượng"
+		+ Click → Msg hiện ra chọn số lượng → "Click OK" </li>
+	<li>Id chuyến:
+		+ chưa có sẽ tự tạo ID
+		+ chọn khách hàng muốn ghép</li>
+
+
+        <li>Di chuyển: ← ↑ → ↓, Tab/Shift+Tab, Enter/Shift+Enter</li>
+        <li>Chọn mở rộng: Shift + phím mũi tên/chuột kéo</li>
+        <li>Sửa ô: Enter hoặc F2; Xuống dòng trong ô: Alt+Enter; Hủy: Esc</li>
+        <li>Copy/Cut/Paste: Ctrl+C / Ctrl+X / Ctrl+V (TSV)</li>
+        <li>Định dạng: Ctrl+B / Ctrl+I / Ctrl+U; Căn lề: chọn ở combobox</li>
+        <li>Thêm hàng dưới: Ctrl+Enter; Xóa hàng: Ctrl+Del</li>
+        <li>Undo/Redo: Ctrl+Z / Ctrl+Y</li>
+      </ul>
+    </details>
+    <div class="status-inline" aria-live="polite">
+      <strong>Trạng thái</strong>
+      <span id="status"></span>
+    </div>
+  </div>
+</footer>
+
+  <div id="table-host"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="./config/config.js?v=1"></script>
+  <script type="module" src="./monthly.js?v=1"></script>
+  <script type="module" src="./menu.js?v=1"></script>
+  
+  <script type="module" src="./filemonth/dropdown-menu.js?v=1"></script>
+  <script type="module" src="./map/map.js"></script>
+  <script type="module" src="./main.js"></script>
+
+  <!-- Modal Thêm Dữ Liệu -->
+  <div id="dataModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 9999; overflow: auto;">
+    <div style="background: white; margin: 20px auto; padding: 30px; border-radius: 8px; max-width: 600px; max-height: 80vh; overflow: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h2 style="margin: 0;">📝 Thêm Dữ Liệu Mới</h2>
+        <button id="closeModal" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #666;">✕</button>
+      </div>
+
+     <div style="display: flex; gap: 10px; border-bottom: 2px solid #eee; margin-bottom: 20px;">
+        <button class="tab-btn" onclick="switchDataTab('khachhang')" style="padding: 10px 15px; border: none; background: none; cursor: pointer; color: #667eea; font-weight: 600; border-bottom: 3px solid #667eea;">👥 KH</button>
+        <button class="tab-btn" onclick="switchDataTab('nhanvien')" style="padding: 10px 15px; border: none; background: none; cursor: pointer; color: #666; font-weight: 600; border-bottom: 3px solid transparent;">👨 NV</button>
+        <button class="tab-btn" onclick="switchDataTab('phuongtien')" style="padding: 10px 15px; border: none; background: none; cursor: pointer; color: #666; font-weight: 600; border-bottom: 3px solid transparent;">🚗 PT</button>
+        <button class="tab-btn" onclick="switchDataTab('mucluong')" style="padding: 10px 15px; border: none; background: none; cursor: pointer; color: #666; font-weight: 600; border-bottom: 3px solid transparent;">💰 ML</button>
+      </div>
+
+      <!-- Khách Hàng -->
+      <div id="tab-khachhang" class="modal-tab" style="display: block;">
+        <form id="formKhachHang" onsubmit="submitDataForm(event, 'khachhang')" style="display: grid; gap: 15px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Mã KH <span style="color: red;">*</span></label>
+              <input type="text" name="maKH" placeholder="KH001" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Tên KH <span style="color: red;">*</span></label>
+              <input type="text" name="tenKH" placeholder="Công ty ABC" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+          </div>
+          <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Địa chỉ</label>
+            <input type="text" name="diaChi" placeholder="Quận 1, TP.HCM" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Điện thoại</label>
+              <input type="tel" name="dienThoai" placeholder="0901234567" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Email</label>
+              <input type="email" name="email" placeholder="contact@company.com" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+          </div>
+          <button type="submit" style="padding: 10px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; margin-top: 10px;">✅ Thêm</button>
+          <div id="statusKhachHang" style="margin-top: 10px; padding: 10px; border-radius: 4px; display: none; font-size: 13px;"></div>
+        </form>
+      </div>
+
+      <!-- Nhân Viên -->
+      <div id="tab-nhanvien" class="modal-tab" style="display: none;">
+        <form id="formNhanVien" onsubmit="submitDataForm(event, 'nhanvien')" style="display: grid; gap: 15px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Mã NV <span style="color: red;">*</span></label>
+              <input type="text" name="maNV" placeholder="NV001" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Tên NV <span style="color: red;">*</span></label>
+              <input type="text" name="tenNV" placeholder="Nguyễn Văn A" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Chức vụ</label>
+              <input type="text" name="chucVu" placeholder="Tài xế" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Ngày vào</label>
+              <input type="date" name="ngayVao" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Điện thoại</label>
+              <input type="tel" name="dienThoai" placeholder="0901234567" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Email</label>
+              <input type="email" name="email" placeholder="nv@company.com" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+          </div>
+          <button type="submit" style="padding: 10px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; margin-top: 10px;">✅ Thêm</button>
+          <div id="statusNhanVien" style="margin-top: 10px; padding: 10px; border-radius: 4px; display: none; font-size: 13px;"></div>
+        </form>
+      </div>
+
+      <!-- Phương Tiện -->
+      <div id="tab-phuongtien" class="modal-tab" style="display: none;">
+        <form id="formPhuongTien" onsubmit="submitDataForm(event, 'phuongtien')" style="display: grid; gap: 15px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Số xe <span style="color: red;">*</span></label>
+              <input type="text" name="soXe" placeholder="51A-12345" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Loại xe <span style="color: red;">*</span></label>
+              <input type="text" name="loaiXe" placeholder="Tải 5T" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Năm sản xuất</label>
+              <input type="number" name="namSX" placeholder="2020" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Màu sắc</label>
+              <input type="text" name="mauSac" placeholder="Trắng" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+          </div>
+          <button type="submit" style="padding: 10px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; margin-top: 10px;">✅ Thêm</button>
+          <div id="statusPhuongTien" style="margin-top: 10px; padding: 10px; border-radius: 4px; display: none; font-size: 13px;"></div>
+        </form>
+      </div>
+
+      <!-- Mức Lương -->
+      <div id="tab-mucluong" class="modal-tab" style="display: none;">
+        <form id="formMucLuong" onsubmit="submitDataForm(event, 'mucluong')" style="display: grid; gap: 15px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Mã NV <span style="color: red;">*</span></label>
+              <input type="text" name="maNV" placeholder="NV001" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Tháng áp dụng <span style="color: red;">*</span></label>
+              <input type="text" name="thangApDung" placeholder="01/2026" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+          </div>
+          <div>
+            <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Lương cơ bản <span style="color: red;">*</span></label>
+            <input type="number" name="luongCoBan" placeholder="8000000" min="0" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Phụ cấp</label>
+              <input type="number" name="phuCap" placeholder="1000000" min="0" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+            <div>
+              <label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Hệ số lương</label>
+              <input type="number" name="heSoLuong" placeholder="1.0" min="0" step="0.1" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            </div>
+          </div>
+          <button type="submit" style="padding: 10px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; margin-top: 10px;">✅ Thêm</button>
+          <div id="statusMucLuong" style="margin-top: 10px; padding: 10px; border-radius: 4px; display: none; font-size: 13px;"></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Config API
+    const BASE_URL = (() => {
+      const config = JSON.parse((window.safeGet ? window.safeGet('API_CONFIG') : null) || '{}');
+      const scheme = config.API_SCHEME || 'http';
+      const host = config.API_HOST || 'localhost';
+      const port = config.API_PORT || 3001;
+      return `${scheme}://${host}:${port}/api`;
+    })();
+
+    // Modal Management
+    const modal = document.getElementById('dataModal');
+    const addDataBtn = document.getElementById('btn-add-data');
+    const closeBtn = document.getElementById('closeModal');
+
+    if (addDataBtn) {
+      addDataBtn.addEventListener('click', () => {
+        modal.style.display = 'block';
+        document.body.style.overflow = 'hidden';
+      });
+    }
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+      });
+    }
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.style.display = 'none';
+        document.body.style.overflow = 'auto';
+      }
+    });
+
+    // Tab Switching
+    function switchDataTab(tabName) {
+      document.querySelectorAll('.modal-tab').forEach(el => el.style.display = 'none');
+      document.querySelectorAll('.tab-btn').forEach(el => el.style.color = '#666');
+      document.querySelectorAll('.tab-btn').forEach(el => el.style.borderBottomColor = 'transparent');
+      
+      document.getElementById('tab-' + tabName).style.display = 'block';
+      event.target.style.color = '#667eea';
+      event.target.style.borderBottomColor = '#667eea';
+    }
+
+    // Form Submission
+    async function submitDataForm(e, type) {
+      e.preventDefault();
+      const form = e.target;
+      const statusEl = document.getElementById(`status${type.charAt(0).toUpperCase() + type.slice(1)}`);
+      
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData);
+
+      try {
+        statusEl.style.display = 'block';
+        statusEl.textContent = '🔄 Đang lưu...';
+        statusEl.style.background = '#e3f2fd';
+        statusEl.style.color = '#1976d2';
+        statusEl.style.borderLeft = '4px solid #1976d2';
+
+        const res = await fetch(`${BASE_URL}/data/${type}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        if (res.ok) {
+          statusEl.textContent = '✅ Thêm thành công!';
+          statusEl.style.background = '#e8f5e9';
+          statusEl.style.color = '#388e3c';
+          statusEl.style.borderLeft = '4px solid #4caf50';
+          form.reset();
+          setTimeout(() => {
+            statusEl.style.display = 'none';
+            modal.style.display = 'none';
+            document.body.style.overflow = 'auto';
+          }, 1500);
+        } else {
+          const error = await res.text();
+          throw new Error(`HTTP ${res.status}: ${error}`);
+        }
+      } catch (err) {
+        console.error('[SubmitData]', err);
+        statusEl.textContent = '❌ Lỗi: ' + err.message;
+        statusEl.style.background = '#ffebee';
+        statusEl.style.color = '#d32f2f';
+        statusEl.style.borderLeft = '4px solid #f44336';
+        statusEl.style.display = 'block';
+      }
+    }
+
+    console.log('[DataInput] BASE_URL:', BASE_URL);
+
+    // ✓ Back Button & Logout Handler
+    let preventBackWarning = false;
+    
+    window.addEventListener('popstate', (e) => {
+      if (!preventBackWarning) {
+        e.preventDefault();
+        showExitModal();
+        // Push state back to current page
+        history.pushState(null, null, window.location.href);
+      }
+    });
+
+    function showExitModal() {
+      document.getElementById('exitModal').style.display = 'flex';
+    }
+
+    function hideExitModal() {
+      document.getElementById('exitModal').style.display = 'none';
+    }
+
+    function logout() {
+      preventBackWarning = true;
+      
+      // Clear storage
+      if (window.safeRemove) {
+        window.safeRemove('auth_token');
+        window.safeRemove('user_info');
+      } else {
+        try {
+          localStorage.removeItem('auth_token');
+          localStorage.removeItem('user_info');
+        } catch(e) {}
+      }
+
+      // Redirect to login
+      window.location.href = '/login';
+    }
+
+    // Logout button click handler
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      showExitModal();
+    });
+
+    // Modal buttons
+    document.getElementById('exitCancel').addEventListener('click', () => {
+      hideExitModal();
+    });
+
+    document.getElementById('exitConfirm').addEventListener('click', () => {
+      logout();
+    });
+
+    // Prevent back on page load
+    history.pushState(null, null, window.location.href);
+  </script>
+
+  <!-- ✓ Sync & Real-time Module -->
+  <script type="module">
+    import('./main.js').then(module => {
+      console.log('[Main] Application initialized with sync support');
+      // Expose main module for debugging
+      window.__mainModule = module;
+    }).catch(err => {
+      console.error('[Main] Failed to load:', err);
+      const statusEl = document.getElementById('status');
+      if (statusEl) {
+        statusEl.textContent = '❌ Lỗi khởi động: ' + err.message;
+        statusEl.style.color = '#d32f2f';
+      }
+    });
+  </script>
+
+  <script>
+    // Theme toggle: persists to localStorage and applies to :root
+    (function(){
+      const el = document.documentElement;
+      const stored = localStorage.getItem('theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      el.setAttribute('data-theme', stored);
+      window.setTheme = function(t){ el.setAttribute('data-theme', t); localStorage.setItem('theme', t); };
+      document.getElementById('themeToggle')?.addEventListener('click', function(){
+        const cur = el.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        window.setTheme(cur);
+        this.textContent = cur === 'dark' ? '🌙' : '🌗';
+      });
+    })();
+  </script>
+
+</body>
+</html>

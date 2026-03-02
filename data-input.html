@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Thêm Dữ Liệu - Sheets Lite</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
+  <script src="/config.js"></script>
+  <script src="./safe-storage-init.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .header {
+      background: white;
+      padding: 20px;
+      border-radius: 8px 8px 0 0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 {
+      color: #333;
+      font-size: 24px;
+    }
+    .back-link {
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .back-link:hover {
+      text-decoration: underline;
+    }
+    .content {
+      background: white;
+      padding: 30px;
+      border-radius: 0 0 8px 8px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      border-bottom: 2px solid #eee;
+      margin-bottom: 30px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 10px 20px;
+      border: none;
+      background: none;
+      color: #666;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s;
+    }
+    .tab-btn:hover {
+      color: #667eea;
+    }
+    .tab-btn.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+    }
+    .tab-content {
+      display: none;
+    }
+    .tab-content.active {
+      display: block;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      color: #333;
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color 0.3s;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .form-row.full {
+      grid-template-columns: 1fr;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+      font-family: 'Courier New', monospace;
+    }
+    .button-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 30px;
+    }
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .btn-submit {
+      background: #667eea;
+      color: white;
+      flex: 1;
+    }
+    .btn-submit:hover {
+      background: #5568d3;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102,126,234,0.3);
+    }
+    .btn-reset {
+      background: #f5f5f5;
+      color: #333;
+    }
+    .btn-reset:hover {
+      background: #e0e0e0;
+    }
+    .status {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 4px;
+      display: none;
+      font-weight: 600;
+    }
+    .status.info {
+      display: block;
+      background: #e3f2fd;
+      color: #1976d2;
+      border-left: 4px solid #1976d2;
+    }
+    .status.success {
+      display: block;
+      background: #e8f5e9;
+      color: #388e3c;
+      border-left: 4px solid #4caf50;
+    }
+    .status.error {
+      display: block;
+      background: #ffebee;
+      color: #d32f2f;
+      border-left: 4px solid #f44336;
+    }
+    .info-box {
+      background: #f5f5f5;
+      padding: 15px;
+      border-radius: 4px;
+      margin-top: 20px;
+      font-size: 13px;
+      color: #555;
+      line-height: 1.6;
+    }
+    .info-box strong {
+      color: #333;
+    }
+    code {
+      background: #eee;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+    }
+    .required {
+      color: #dc2626;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+  
+
+    <div class="content">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('khachhang')">👥 Khách hàng</button>
+        <button class="tab-btn" onclick="switchTab('nhanvien')">👨‍💼 Nhân viên</button>
+        <button class="tab-btn" onclick="switchTab('phuongtien')">🚗 Phương tiện</button>
+        <button class="tab-btn" onclick="switchTab('mucluong')">💰 Mức lương</button>
+      </div>
+
+      <!-- Khách hàng -->
+      <div id="khachhang" class="tab-content active">
+        <h2>Thêm Khách Hàng</h2>
+        <form id="formKhachHang" onsubmit="submitForm(event, 'khachhang')">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Mã KH <span class="required">*</span></label>
+              <input type="text" name="maKH" placeholder="Ví dụ: KH001" required>
+            </div>
+            <div class="form-group">
+              <label>Tên KH <span class="required">*</span></label>
+              <input type="text" name="tenKH" placeholder="Ví dụ: Công ty ABC" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Địa chỉ</label>
+              <input type="text" name="diaChi" placeholder="Ví dụ: Quận 1, TP.HCM">
+            </div>
+            <div class="form-group">
+              <label>Điện thoại</label>
+              <input type="tel" name="dienThoai" placeholder="Ví dụ: 0901234567">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" name="email" placeholder="Ví dụ: contact@company.com">
+          </div>
+          <div class="button-group">
+            <button type="submit" class="btn-submit">✅ Thêm khách hàng</button>
+            <button type="reset" class="btn-reset">↺ Xóa</button>
+          </div>
+          <div id="statusKhachHang" class="status"></div>
+        </form>
+      </div>
+
+      <!-- Nhân viên -->
+      <div id="nhanvien" class="tab-content">
+        <h2>Thêm Nhân Viên</h2>
+        <form id="formNhanVien" onsubmit="submitForm(event, 'nhanvien')">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Mã NV <span class="required">*</span></label>
+              <input type="text" name="maNV" placeholder="Ví dụ: NV001" required>
+            </div>
+            <div class="form-group">
+              <label>Tên NV <span class="required">*</span></label>
+              <input type="text" name="tenNV" placeholder="Ví dụ: Nguyễn Văn A" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Số điện thoại</label>
+              <input type="tel" name="dienThoai" placeholder="Ví dụ: 0901234567">
+            </div>
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" name="email" placeholder="Ví dụ: nvien@company.com">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Chức vụ</label>
+              <input type="text" name="chucVu" placeholder="Ví dụ: Tài xế">
+            </div>
+            <div class="form-group">
+              <label>Ngày vào</label>
+              <input type="date" name="ngayVao">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Ghi chú</label>
+            <textarea name="ghiChu" placeholder="Thông tin thêm..."></textarea>
+          </div>
+          <div class="button-group">
+            <button type="submit" class="btn-submit">✅ Thêm nhân viên</button>
+            <button type="reset" class="btn-reset">↺ Xóa</button>
+          </div>
+          <div id="statusNhanVien" class="status"></div>
+        </form>
+      </div>
+
+      <!-- Phương tiện -->
+      <div id="phuongtien" class="tab-content">
+        <h2>Thêm Phương Tiện</h2>
+        <form id="formPhuongTien" onsubmit="submitForm(event, 'phuongtien')">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Số xe <span class="required">*</span></label>
+              <input type="text" name="soXe" placeholder="Ví dụ: 51A-12345" required>
+            </div>
+            <div class="form-group">
+              <label>Loại xe <span class="required">*</span></label>
+              <input type="text" name="loaiXe" placeholder="Ví dụ: Tải 5T" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Năm sản xuất</label>
+              <input type="number" name="namSX" placeholder="Ví dụ: 2020" min="1990" max="2050">
+            </div>
+            <div class="form-group">
+              <label>Màu sắc</label>
+              <input type="text" name="mauSac" placeholder="Ví dụ: Trắng">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Mã tài xế</label>
+              <input type="text" name="maNV" placeholder="Ví dụ: NV001">
+            </div>
+            <div class="form-group">
+              <label>Trạng thái</label>
+              <select name="trangThai">
+                <option value="">-- Chọn --</option>
+                <option value="Hoạt động">Hoạt động</option>
+                <option value="Bảo dưỡng">Bảo dưỡng</option>
+                <option value="Sửa chữa">Sửa chữa</option>
+                <option value="Ngừng sử dụng">Ngừng sử dụng</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Ghi chú</label>
+            <textarea name="ghiChu" placeholder="Thông tin thêm..."></textarea>
+          </div>
+          <div class="button-group">
+            <button type="submit" class="btn-submit">✅ Thêm phương tiện</button>
+            <button type="reset" class="btn-reset">↺ Xóa</button>
+          </div>
+          <div id="statusPhuongTien" class="status"></div>
+        </form>
+      </div>
+
+      <!-- Mức lương -->
+      <div id="mucluong" class="tab-content">
+        <h2>Thêm Mức Lương</h2>
+        <form id="formMucLuong" onsubmit="submitForm(event, 'mucluong')">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Mã NV <span class="required">*</span></label>
+              <input type="text" name="maNV" placeholder="Ví dụ: NV001" required>
+            </div>
+            <div class="form-group">
+              <label>Lương cơ bản <span class="required">*</span></label>
+              <input type="number" name="luongCoBan" placeholder="Ví dụ: 8000000" min="0" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Phụ cấp</label>
+              <input type="number" name="phuCap" placeholder="Ví dụ: 1000000" min="0">
+            </div>
+            <div class="form-group">
+              <label>Hệ số lương</label>
+              <input type="number" name="heSoLuong" placeholder="Ví dụ: 1.0" min="0" step="0.1">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tháng áp dụng <span class="required">*</span></label>
+              <input type="text" name="thangApDung" placeholder="Ví dụ: 01/2026" required>
+            </div>
+            <div class="form-group">
+              <label>Trạng thái</label>
+              <select name="trangThai">
+                <option value="Hiệu lực">Hiệu lực</option>
+                <option value="Hết hiệu lực">Hết hiệu lực</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Ghi chú</label>
+            <textarea name="ghiChu" placeholder="Thông tin thêm..."></textarea>
+          </div>
+          <div class="button-group">
+            <button type="submit" class="btn-submit">✅ Thêm mức lương</button>
+            <button type="reset" class="btn-reset">↺ Xóa</button>
+          </div>
+          <div id="statusMucLuong" class="status"></div>
+        </form>
+      </div>
+
+      <div class="info-box">
+        <strong>ℹ️ Lưu ý:</strong><br>
+        • Các trường có dấu <span class="required">*</span> là bắt buộc<br>
+        • Dữ liệu sẽ được lưu vào MySQL database<br>
+        • Quay lại để xem dữ liệu đã thêm<br>
+        • Kiểm tra console (F12) nếu có lỗi
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    // use global API_BASE_URL if available (set by safe-storage-init.js)
+    const BASE_URL = window.API_BASE_URL ? `${window.API_BASE_URL}/api` : `${window.location.origin}/api`;
+
+    function switchTab(tabName) {
+      // Hide all
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      
+      // Show selected
+      $(tabName).classList.add('active');
+      event.target.classList.add('active');
+    }
+
+    async function submitForm(e, type) {
+      e.preventDefault();
+      const form = e.target;
+      const statusEl = $(`status${type.charAt(0).toUpperCase() + type.slice(1)}`);
+      
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData);
+
+      try {
+        statusEl.textContent = '🔄 Đang lưu...';
+        statusEl.className = 'status info';
+
+        const res = await fetch(`${BASE_URL}/data/${type}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        if (res.ok) {
+          statusEl.textContent = '✅ Thêm thành công!';
+          statusEl.className = 'status success';
+          form.reset();
+          setTimeout(() => statusEl.style.display = 'none', 2500);
+        } else {
+          const error = await res.text();
+          throw new Error(`HTTP ${res.status}: ${error}`);
+        }
+      } catch (err) {
+        console.error('[Submit]', err);
+        statusEl.textContent = '❌ Lỗi: ' + err.message;
+        statusEl.className = 'status error';
+      }
+    }
+
+    console.log('[DataInput] BASE_URL:', BASE_URL);
+  </script>
+</body>
+</html>
